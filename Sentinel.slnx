@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/clientes/">
+    <Project Path="Sentinel.Simulador/Sentinel.Simulador/Sentinel.Simulador.csproj" />
+    <Project Path="Sentinel.Alertas.Acoes/Sentinel.Alertas.Acoes/Sentinel.Alertas.Acoes.csproj" />
+  </Folder>
+  <Folder Name="/servicos/">
+    <Project Path="Sentinel.Gateway/Sentinel.Gateway/Sentinel.Gateway.csproj" />
+    <Project Path="Sentinel.Monitoramento.Sensores/Sentinel.Monitoramento.Sensores/Sentinel.Monitoramento.Sensores.csproj" />
+    <Project Path="Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva.csproj" />
+    <Project Path="Sentinel.Relatorios/Sentinel.Relatorios/Sentinel.Relatorios.csproj" />
+  </Folder>
+  <Folder Name="/solucao/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="docker-compose.yml" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/solucao/infra/">
+    <File Path="infra/rabbitmq/definitions.json" />
+    <File Path="infra/rabbitmq/rabbitmq.conf" />
+  </Folder>
+</Solution>

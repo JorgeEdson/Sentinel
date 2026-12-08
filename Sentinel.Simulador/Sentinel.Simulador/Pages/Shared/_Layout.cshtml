@@ -1,0 +1,40 @@
+@inject IConfiguration Configuration
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · Sentinel</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="topo">
+        <div class="marca">
+            <span class="logo">◉</span>
+            <div>
+                <strong>Sentinel</strong>
+                <small>Simulador de sensores</small>
+            </div>
+        </div>
+        <nav>
+            <a asp-page="/Index" class="@(ViewContext.RouteData.Values["page"] as string == "/Index" ? "ativo" : "")">Painel</a>
+            <a asp-page="/Relatorio" class="@(ViewContext.RouteData.Values["page"] as string == "/Relatorio" ? "ativo" : "")">Síncrono × Assíncrono</a>
+        </nav>
+        <div class="links">
+            <a href="@Configuration["Links:Aspire"]" target="_blank">Aspire Dashboard ↗</a>
+            <a href="@Configuration["Links:RabbitMQ"]" target="_blank">RabbitMQ ↗</a>
+            <a href="@Configuration["Links:Gateway"]" target="_blank">Gateway ↗</a>
+        </div>
+    </header>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <footer>
+        Todas as chamadas passam pelo API Gateway (@Configuration["Gateway:Url"]) · cada máquina usa o próprio token de dispositivo
+    </footer>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,58 @@
+{
+  "users": [
+    {"name": "admin", "password_hash": "7JR5WUGpndio08KhFxje7Vs6NaImoX5tf0VVa1GrEMdPlSc1", "hashing_algorithm": "rabbit_password_hashing_sha256", "tags": ["administrator"]}
+  ],
+  "vhosts": [
+    {"name": "/"}
+  ],
+  "permissions": [
+    {"user": "admin", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*"}
+  ],
+  "exchanges": [
+    {"name": "dados-sensor-exchange", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "alerta-exchange", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "critico-exchange", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {}},
+    {"name": "sentinel.reprocessamento", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {}}
+  ],
+  "queues": [
+    {"name": "dados-sensor-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "alerta-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "critico-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "relatorios-leituras-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "relatorios-alertas-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "dados-sensor-retry-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "dados-sensor-dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "relatorios-leituras-retry-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "relatorios-leituras-dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "relatorios-alertas-retry-queue", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "relatorios-alertas-dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}},
+    {"name": "alertas-painel-dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {"x-queue-type": "classic"}}
+  ],
+  "bindings": [
+    {"source": "dados-sensor-exchange", "vhost": "/", "destination": "dados-sensor-queue", "destination_type": "queue", "routing_key": "dados-sensor-key", "arguments": {}},
+    {"source": "alerta-exchange", "vhost": "/", "destination": "alerta-queue", "destination_type": "queue", "routing_key": "alerta-key", "arguments": {}},
+    {"source": "critico-exchange", "vhost": "/", "destination": "critico-queue", "destination_type": "queue", "routing_key": "critico-key", "arguments": {}},
+    {"source": "dados-sensor-exchange", "vhost": "/", "destination": "relatorios-leituras-queue", "destination_type": "queue", "routing_key": "dados-sensor-key", "arguments": {}},
+    {"source": "alerta-exchange", "vhost": "/", "destination": "relatorios-alertas-queue", "destination_type": "queue", "routing_key": "alerta-key", "arguments": {}},
+    {"source": "critico-exchange", "vhost": "/", "destination": "relatorios-alertas-queue", "destination_type": "queue", "routing_key": "critico-key", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "dados-sensor-retry-queue", "destination_type": "queue", "routing_key": "dados-sensor.retry", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "dados-sensor-queue", "destination_type": "queue", "routing_key": "dados-sensor.retorno", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "dados-sensor-dlq", "destination_type": "queue", "routing_key": "dados-sensor.dlq", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "relatorios-leituras-retry-queue", "destination_type": "queue", "routing_key": "relatorios-leituras.retry", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "relatorios-leituras-queue", "destination_type": "queue", "routing_key": "relatorios-leituras.retorno", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "relatorios-leituras-dlq", "destination_type": "queue", "routing_key": "relatorios-leituras.dlq", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "relatorios-alertas-retry-queue", "destination_type": "queue", "routing_key": "relatorios-alertas.retry", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "relatorios-alertas-queue", "destination_type": "queue", "routing_key": "relatorios-alertas.retorno", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "relatorios-alertas-dlq", "destination_type": "queue", "routing_key": "relatorios-alertas.dlq", "arguments": {}},
+    {"source": "sentinel.reprocessamento", "vhost": "/", "destination": "alertas-painel-dlq", "destination_type": "queue", "routing_key": "alertas-painel.dlq", "arguments": {}}
+  ],
+  "policies": [
+    {"vhost": "/", "name": "reprocessamento-dados-sensor", "pattern": "^dados-sensor-queue$", "apply-to": "queues", "priority": 0, "definition": {"dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "dados-sensor.retry"}},
+    {"vhost": "/", "name": "espera-dados-sensor", "pattern": "^dados-sensor-retry-queue$", "apply-to": "queues", "priority": 0, "definition": {"message-ttl": 5000, "dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "dados-sensor.retorno"}},
+    {"vhost": "/", "name": "reprocessamento-relatorios-leituras", "pattern": "^relatorios-leituras-queue$", "apply-to": "queues", "priority": 0, "definition": {"dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "relatorios-leituras.retry"}},
+    {"vhost": "/", "name": "espera-relatorios-leituras", "pattern": "^relatorios-leituras-retry-queue$", "apply-to": "queues", "priority": 0, "definition": {"message-ttl": 5000, "dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "relatorios-leituras.retorno"}},
+    {"vhost": "/", "name": "reprocessamento-relatorios-alertas", "pattern": "^relatorios-alertas-queue$", "apply-to": "queues", "priority": 0, "definition": {"dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "relatorios-alertas.retry"}},
+    {"vhost": "/", "name": "espera-relatorios-alertas", "pattern": "^relatorios-alertas-retry-queue$", "apply-to": "queues", "priority": 0, "definition": {"message-ttl": 5000, "dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "relatorios-alertas.retorno"}},
+    {"vhost": "/", "name": "dlq-painel-alertas", "pattern": "^(alerta-queue|critico-queue)$", "apply-to": "queues", "priority": 0, "definition": {"dead-letter-exchange": "sentinel.reprocessamento", "dead-letter-routing-key": "alertas-painel.dlq"}}
+  ]
+}

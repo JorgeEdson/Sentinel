@@ -1,0 +1,62 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Painel";
+}
+@Html.AntiForgeryToken()
+
+<section class="bloco">
+    <div class="linha">
+        <span id="estado" class="estado @(Model.Estado.Rodando ? "rodando" : "parado")">@(Model.Estado.Rodando ? "● Simulando" : "○ Parado")</span>
+        <button class="primario" onclick="comando('Iniciar')">▶ Iniciar</button>
+        <button onclick="comando('Parar')">■ Parar</button>
+
+        <label>Máquinas <input id="quantidade" type="number" min="1" max="12" value="@Model.Estado.Maquinas().Count" /></label>
+        <label>Intervalo (s) <input id="intervalo" type="number" min="1" max="60" value="@(Model.Estado.IntervaloMs / 1000)" /></label>
+        <button onclick="configurar()">Aplicar</button>
+
+        <span style="flex:1"></span>
+        <label>Rajada <input id="grupos" type="number" min="1" max="100" value="30" /> grupos</label>
+        <button class="perigo" onclick="rajada()" title="Muitas leituras de um só dispositivo: mostra o rate limiting do gateway (429)">⚡ Disparar rajada</button>
+        <button onclick="comando('Zerar')">Zerar contadores</button>
+    </div>
+</section>
+
+<section class="bloco">
+    <div class="numeros">
+        <div class="numero"><span>Requisições enviadas</span><strong id="c-enviadas">0</strong></div>
+        <div class="numero verde"><span>Aceitas (202)</span><strong id="c-aceitas">0</strong></div>
+        <div class="numero amarelo"><span>Rate limit (429)</span><strong id="c-limitadas">0</strong></div>
+        <div class="numero amarelo"><span>Não autorizadas (401/403)</span><strong id="c-naoautorizadas">0</strong></div>
+        <div class="numero vermelho"><span>Falhas (5xx / rede)</span><strong id="c-falhas">0</strong></div>
+        <div class="numero"><span>Latência média (30s)</span><strong id="c-latencia">0 ms</strong></div>
+        <div class="numero"><span>Requisições/s (30s)</span><strong id="c-taxa">0</strong></div>
+    </div>
+</section>
+
+<section class="bloco">
+    <h2>Saúde dos serviços (visão do gateway)</h2>
+    <div class="linha">
+        <div id="servicos" class="servicos"><span class="dica">Aguardando o primeiro retorno do gateway...</span></div>
+        <span style="flex:1"></span>
+        <span id="backend-info" class="dica"></span>
+    </div>
+</section>
+
+<div class="grade-2">
+    <section class="bloco">
+        <h2>Máquinas</h2>
+        <p class="dica">A cor vem da <b>classificação feita pelo backend</b> (Análise Preditiva), não do cenário escolhido aqui.
+            Se as duas não baterem por alguns segundos, é a consistência eventual em ação.</p>
+        <div id="maquinas" class="maquinas"></div>
+    </section>
+
+    <section class="bloco">
+        <h2>Eventos</h2>
+        <div id="log" class="log"></div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/painel.js" asp-append-version="true"></script>
+}

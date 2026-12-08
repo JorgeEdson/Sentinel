@@ -1,0 +1,84 @@
+@gateway = http://localhost:8000
+
+###
+GET {{gateway}}/
+
+###
+GET {{gateway}}/api/analises
+
+###
+# @name tokenOperador
+POST {{gateway}}/auth/token
+Content-Type: application/json
+
+{ "usuario": "jorge", "perfil": "operador" }
+
+###
+# @name tokenDispositivo
+POST {{gateway}}/auth/token
+Content-Type: application/json
+
+{ "usuario": "sensor-maq-01", "perfil": "dispositivo" }
+
+###
+POST {{gateway}}/api/leituras
+Authorization: Bearer {{tokenDispositivo.response.body.token}}
+Content-Type: application/json
+
+{
+  "idMaquina": "MAQ-02",
+  "idSensor": "TEMP-02",
+  "tipoSensor": "Temperatura",
+  "valor": 75,
+  "horario": "2026-12-08T21:00:00Z"
+}
+
+###
+GET {{gateway}}/api/leituras?idMaquina=MAQ-02
+Authorization: Bearer {{tokenDispositivo.response.body.token}}
+
+###
+GET {{gateway}}/api/leituras?idMaquina=MAQ-02
+Authorization: Bearer {{tokenOperador.response.body.token}}
+
+###
+GET {{gateway}}/api/analises
+Authorization: Bearer {{tokenOperador.response.body.token}}
+
+###
+GET {{gateway}}/api/relatorios/sincrono/maquinas/MAQ-01
+Authorization: Bearer {{tokenOperador.response.body.token}}
+
+###
+GET {{gateway}}/api/relatorios/assincrono/maquinas
+Authorization: Bearer {{tokenOperador.response.body.token}}
+
+###
+GET {{gateway}}/api/analises
+Authorization: Bearer {{tokenOperador.response.body.token}}
+
+###
+GET {{gateway}}/api/analises
+Authorization: Bearer {{tokenOperador.response.body.token}}
+X-Correlation-Id: aula-microservicos-123
+
+###
+GET {{gateway}}/health/ready
+
+###
+GET {{gateway}}/health/destinos
+
+###
+GET http://localhost:5000/health/ready
+
+###
+GET http://localhost:5002/health/ready
+
+###
+GET http://localhost:5004/health/ready
+
+###
+GET http://localhost:5000/health/live
+
+###
+GET http://localhost:5004/health/dependencias

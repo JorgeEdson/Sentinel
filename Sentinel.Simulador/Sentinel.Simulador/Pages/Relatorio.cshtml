@@ -1,0 +1,75 @@
+@page
+@model RelatorioModel
+@{
+    ViewData["Title"] = "Síncrono × Assíncrono";
+
+    string Classe(int status) => status is >= 200 and < 300 ? "sucesso" : "falha";
+    string Status(int status) => status == 0 ? "sem resposta" : status.ToString();
+}
+
+<section class="bloco">
+    <form method="get" class="linha">
+        <label>Máquina
+            <select name="maquina">
+                @foreach (var m in Model.Maquinas)
+                {
+                    <option value="@m.Id" selected="@(m.Id == Model.Maquina)">@m.Id</option>
+                }
+                <option value="MAQ-RAJADA" selected="@(Model.Maquina == "MAQ-RAJADA")">MAQ-RAJADA</option>
+            </select>
+        </label>
+        <button class="primario" type="submit">Consultar as duas formas</button>
+        <span class="dica">
+            Experimente: <code>docker stop sentinel-monitoramento-sensores</code> (fallback) ·
+            <code>docker pause sentinel-analise-preditiva</code> (timeout e circuit breaker) ·
+            clicar várias vezes seguidas (rate limit de consultas: 429)
+        </span>
+    </form>
+</section>
+
+@if (Model.Sincrono is not null && Model.Assincrono is not null)
+{
+    <div class="grade-lado">
+        <section class="bloco">
+            <h2>Síncrono · HTTP na hora da consulta</h2>
+            <div>
+                <span class="metrica">Status: <b class="@Classe(Model.Sincrono.Status)">@Status(Model.Sincrono.Status)</b></span>
+                <span class="metrica">Tempo: <b>@Model.Sincrono.DuracaoMs ms</b></span>
+                @foreach (var fonte in Model.Fontes)
+                {
+                    <span class="metrica">@fonte.Key: <b>@fonte.Value</b></span>
+                }
+            </div>
+            @if (Model.Avisos.Count > 0)
+            {
+                <ul class="avisos">
+                    @foreach (var aviso in Model.Avisos)
+                    {
+                        <li>@aviso</li>
+                    }
+                </ul>
+            }
+            <p class="dica">Relatórios → Monitoramento e Análise via HTTP, com retry, timeout, circuit breaker, fallback e bulkhead.
+                Dado sempre atual, mas depende dos outros serviços estarem no ar.</p>
+            <pre>@Model.Sincrono.Corpo</pre>
+        </section>
+
+        <section class="bloco">
+            <h2>Assíncrono · modelo de leitura por eventos</h2>
+            <div>
+                <span class="metrica">Status: <b class="@Classe(Model.Assincrono.Status)">@Status(Model.Assincrono.Status)</b></span>
+                <span class="metrica">Tempo: <b>@Model.Assincrono.DuracaoMs ms</b></span>
+                <span class="metrica">Último evento recebido: <b>@(Model.UltimoEvento ?? "—")</b></span>
+            </div>
+            <p class="dica">Relatórios lê o próprio banco, alimentado pelos eventos do RabbitMQ.
+                Responde mesmo com os outros serviços fora, mas pode estar alguns instantes atrasado (consistência eventual).</p>
+            <pre>@Model.Assincrono.Corpo</pre>
+        </section>
+    </div>
+}
+else
+{
+    <section class="bloco">
+        <p class="dica">Escolha uma máquina e clique em consultar. O simulador faz as duas chamadas ao mesmo tempo, pelo gateway, com token de operador.</p>
+    </section>
+}

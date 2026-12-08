@@ -1,30 +1,23 @@
-# Acesse https://aka.ms/customizecontainer para saber como personalizar seu contêiner de depuração e como o Visual Studio usa este Dockerfile para criar suas imagens para uma depuração mais rápida.
-
-# Esta fase é usada durante a execução no VS no modo rápido (Padrão para a configuração de Depuração)
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
-USER $APP_UID
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
 EXPOSE 8080
-EXPOSE 8081
 
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+USER $APP_UID
 
-# Esta fase é usada para compilar o projeto de serviço
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva.csproj", "Sentinel.Analise.Preditiva/"]
-RUN dotnet restore "./Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva.csproj"
-COPY . .
-WORKDIR "/src/Sentinel.Analise.Preditiva"
-RUN dotnet build "./Sentinel.Analise.Preditiva.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
-# Esta fase é usada para publicar o projeto de serviço a ser copiado para a fase final
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Sentinel.Analise.Preditiva.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+COPY Directory.Build.props Directory.Packages.props ./
+COPY Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva.csproj Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/
+RUN dotnet restore Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva.csproj
 
-# Esta fase é usada na produção ou quando executada no VS no modo normal (padrão quando não está usando a configuração de Depuração)
+COPY Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/ Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/
+RUN dotnet publish Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva.csproj -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Sentinel.Analise.Preditiva.dll"]

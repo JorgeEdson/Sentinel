@@ -1,0 +1,222 @@
+x-postgres-healthcheck: &postgres-healthcheck
+  test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+  interval: 5s
+  timeout: 5s
+  retries: 10
+
+x-servico-healthcheck: &servico-healthcheck
+  test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 20s
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: sentinel-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks:
+      - sentinel-network
+
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    container_name: sentinel-aspire-dashboard
+    ports:
+      - "18888:18888"
+      - "4317:18889"
+    environment:
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    networks:
+      - sentinel-network
+
+  postgres-sensores:
+    image: postgres:17-alpine
+    container_name: sentinel-postgres-sensores
+    environment:
+      POSTGRES_DB: sensores_db
+      POSTGRES_USER: sensores
+      POSTGRES_PASSWORD: sensores
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_sensores_data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
+    networks:
+      - sentinel-network
+
+  postgres-analise:
+    image: postgres:17-alpine
+    container_name: sentinel-postgres-analise
+    environment:
+      POSTGRES_DB: analise_db
+      POSTGRES_USER: analise
+      POSTGRES_PASSWORD: analise
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_analise_data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
+    networks:
+      - sentinel-network
+
+  postgres-alertas:
+    image: postgres:17-alpine
+    container_name: sentinel-postgres-alertas
+    environment:
+      POSTGRES_DB: alertas_db
+      POSTGRES_USER: alertas
+      POSTGRES_PASSWORD: alertas
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_alertas_data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
+    networks:
+      - sentinel-network
+
+  postgres-relatorios:
+    image: postgres:17-alpine
+    container_name: sentinel-postgres-relatorios
+    environment:
+      POSTGRES_DB: relatorios_db
+      POSTGRES_USER: relatorios
+      POSTGRES_PASSWORD: relatorios
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres_relatorios_data:/var/lib/postgresql/data
+    healthcheck: *postgres-healthcheck
+    networks:
+      - sentinel-network
+
+  sentinel-monitoramento-sensores:
+    build:
+      context: .
+      dockerfile: Sentinel.Monitoramento.Sensores/Sentinel.Monitoramento.Sensores/Dockerfile
+    container_name: sentinel-monitoramento-sensores
+    healthcheck: *servico-healthcheck
+    ports:
+      - "5000:8080"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__SensoresDb: "Host=postgres-sensores;Port=5432;Database=sensores_db;Username=sensores;Password=sensores"
+      RabbitMQ__Host: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres-sensores:
+        condition: service_healthy
+    networks:
+      - sentinel-network
+
+  sentinel-analise-preditiva:
+    build:
+      context: .
+      dockerfile: Sentinel.Analise.Preditiva/Sentinel.Analise.Preditiva/Dockerfile
+    container_name: sentinel-analise-preditiva
+    healthcheck: *servico-healthcheck
+    ports:
+      - "5002:8080"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__AnaliseDb: "Host=postgres-analise;Port=5432;Database=analise_db;Username=analise;Password=analise"
+      RabbitMQ__Host: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres-analise:
+        condition: service_healthy
+    networks:
+      - sentinel-network
+
+  sentinel-relatorios:
+    build:
+      context: .
+      dockerfile: Sentinel.Relatorios/Sentinel.Relatorios/Dockerfile
+    container_name: sentinel-relatorios
+    healthcheck: *servico-healthcheck
+    ports:
+      - "5004:8080"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__RelatoriosDb: "Host=postgres-relatorios;Port=5432;Database=relatorios_db;Username=relatorios;Password=relatorios"
+      RabbitMQ__Host: rabbitmq
+      Servicos__Monitoramento: "http://sentinel-monitoramento-sensores:8080"
+      Servicos__Analise: "http://sentinel-analise-preditiva:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres-relatorios:
+        condition: service_healthy
+    networks:
+      - sentinel-network
+
+  sentinel-gateway:
+    build:
+      context: .
+      dockerfile: Sentinel.Gateway/Sentinel.Gateway/Dockerfile
+    container_name: sentinel-gateway
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    ports:
+      - "8000:8080"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      ASPNETCORE_ENVIRONMENT: Development
+      ReverseProxy__Clusters__monitoramento__Destinations__d1__Address: "http://sentinel-monitoramento-sensores:8080"
+      ReverseProxy__Clusters__analise__Destinations__d1__Address: "http://sentinel-analise-preditiva:8080"
+      ReverseProxy__Clusters__relatorios__Destinations__d1__Address: "http://sentinel-relatorios:8080"
+    networks:
+      - sentinel-network
+
+  sentinel-simulador:
+    build:
+      context: .
+      dockerfile: Sentinel.Simulador/Sentinel.Simulador/Dockerfile
+    container_name: sentinel-simulador
+    ports:
+      - "5100:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://aspire-dashboard:18889"
+      Gateway__Url: "http://sentinel-gateway:8080"
+    depends_on:
+      - sentinel-gateway
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - sentinel-network
+
+networks:
+  sentinel-network:
+    driver: bridge
+
+volumes:
+  rabbitmq_data:
+  postgres_sensores_data:
+  postgres_analise_data:
+  postgres_alertas_data:
+  postgres_relatorios_data:

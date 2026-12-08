@@ -1,1 +1,0 @@
-# Sentinel.Monitoramento.Sensores

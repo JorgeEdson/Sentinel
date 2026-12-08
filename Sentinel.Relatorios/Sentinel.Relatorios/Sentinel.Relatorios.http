@@ -1,0 +1,12 @@
+@host = http://localhost:5004
+
+###
+GET {{host}}/relatorios/sincrono/maquinas/MAQ-01
+
+###
+GET {{host}}/relatorios/assincrono/maquinas/MAQ-01
+
+###
+GET {{host}}/relatorios/assincrono/maquinas
+
+###

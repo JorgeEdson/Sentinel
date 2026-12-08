@@ -1,50 +1,50 @@
-﻿using Sentinel.Alertas.Acoes.Modelos;
+using Sentinel.Alertas.Acoes.Modelos;
 using Sentinel.Alertas.Acoes.Services;
-using Sentinel.Alertas.Acoes.Utils;
 
 namespace Sentinel.Alertas.Acoes
 {
     public partial class ModalAcao : Form
     {
-        public long _idAlerta { get; set; }
-        private readonly ElasticsearchService _elasticsearchService;
-        public event Action<long> AcaoSalva;
+        private readonly Guid _idAlerta;
+        private readonly AcoesService _acoesService;
 
-        public ModalAcao(long idAlerta, ElasticsearchService elasticsearchService)
+        public ModalAcao(Guid idAlerta, AcoesService acoesService)
         {
             InitializeComponent();
+            Text = "Registrar ação";
+
             _idAlerta = idAlerta;
-            _elasticsearchService = elasticsearchService;
+            _acoesService = acoesService;
         }
-        
 
-        private async Task btnSalvar_Click(object sender, EventArgs e)
+        private async void btnSalvar_Click(object? sender, EventArgs e)
         {
-            try 
+            if (string.IsNullOrWhiteSpace(txtLaudo.Text))
             {
-                var acao = new Acao
-                {
-                    Id = GeradorIdUtil.ProximoId(),
-                    IdAlerta = _idAlerta,
-                    Laudo = txtLaudo.Text,
-                    Horario = DateTime.Now
-                };
+                MessageBox.Show("Informe o laudo técnico.", "Atenção", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-                await _elasticsearchService.IndexarDadosAsync(acao);
-                
-                AcaoSalva?.Invoke(_idAlerta);
+            btnSalvar.Enabled = false;
+
+            try
+            {
+                await _acoesService.RegistrarAsync(new Acao
+                {
+                    Id = Guid.CreateVersion7(),
+                    IdAlerta = _idAlerta,
+                    Laudo = txtLaudo.Text.Trim(),
+                    Horario = DateTime.UtcNow
+                });
 
                 MessageBox.Show("Ação salva com sucesso!", "Sucesso", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                this.Close();
-
+                DialogResult = DialogResult.OK;
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"Erro ao salvar ação: {ex.Message}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnSalvar.Enabled = true;
             }
-
         }
-
-        
     }
 }

@@ -1,139 +1,99 @@
-﻿using Microsoft.Extensions.Configuration;
-using RabbitMQ.Client;
+using System.Media;
 using Sentinel.Alertas.Acoes.Modelos;
 using Sentinel.Alertas.Acoes.Services;
-using System.Media;
 
 namespace Sentinel.Alertas.Acoes
 {
     public partial class Principal : Form
     {
-        private RabbitMQService _rabbitMQService;
-        private ElasticsearchService _elasticsearchService;
+        private readonly RabbitMQService _rabbitMQService;
+        private readonly AcoesService _acoesService;
 
-
-
-        public Principal()
+        public Principal(RabbitMQService rabbitMQService, AcoesService acoesService)
         {
             InitializeComponent();
-            var connectionFactory = new ConnectionFactory() { HostName = "localhost" }; // Configure seu host RabbitMQ aqui
-            var connection = connectionFactory.CreateConnection();
-            var configuration = new ConfigurationBuilder().AddJsonFile("appsettings.json").Build(); // Carregar configurações
+            Text = "Sentinel - Painel de Alertas";
 
-            _rabbitMQService = new RabbitMQService(connection, configuration);
-            _elasticsearchService = new ElasticsearchService(configuration);
-            
-            _rabbitMQService.AlertaRecebido += OnAlertaRecebido;
-            _rabbitMQService.CriticoRecebido += OnCriticoRecebido;
+            _rabbitMQService = rabbitMQService;
+            _acoesService = acoesService;
+
+            ConfigurarGrid(dgvCriticos);
+            ConfigurarGrid(dgvAlertas);
+
+            _rabbitMQService.AlertaRecebido += alerta => AdicionarNaTela(dgvAlertas, alerta, "alerta.wav");
+            _rabbitMQService.CriticoRecebido += alerta => AdicionarNaTela(dgvCriticos, alerta, "critico.wav");
+
+            Shown += (_, _) => _rabbitMQService.IniciarConsumo();
         }
 
-        private void OnAlertaRecebido(Alerta alerta)
+        private static void ConfigurarGrid(DataGridView grid)
         {
-            // Atualizar GridView com a mensagem de alerta
-            if (dgvAlertas.InvokeRequired)
-            {
-                dgvAlertas.Invoke(new Action(() => AdicionarAlertaAoGrid(dgvAlertas, alerta)));
-            }
-            else
-            {
-                AdicionarAlertaAoGrid(dgvAlertas, alerta);
-            }
+            grid.AllowUserToAddRows = false;
+            grid.AllowUserToDeleteRows = false;
+            grid.ReadOnly = true;
+            grid.MultiSelect = false;
+            grid.RowHeadersVisible = false;
+            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
-            TocarSom("alerta.wav");
+            grid.Columns.Add("Id", "Id");
+            grid.Columns.Add("Horario", "Horário");
+            grid.Columns.Add("IdMaquina", "Máquina");
+            grid.Columns.Add("Mensagem", "Mensagem");
+
+            grid.Columns["Id"]!.Visible = false;
+            grid.Columns["Horario"]!.FillWeight = 15;
+            grid.Columns["IdMaquina"]!.FillWeight = 15;
+            grid.Columns["Mensagem"]!.FillWeight = 70;
         }
 
-        private void OnCriticoRecebido(Alerta critico)
+        private void AdicionarNaTela(DataGridView grid, Alerta alerta, string som)
         {
-
-            if (dgvCriticos.InvokeRequired)
+            if (InvokeRequired)
             {
-                dgvCriticos.Invoke(new Action(() => AdicionarAlertaAoGrid(dgvCriticos, critico)));
-            }
-            else
-            {
-                AdicionarAlertaAoGrid(dgvCriticos, critico);
+                BeginInvoke(new Action(() => AdicionarNaTela(grid, alerta, som)));
+                return;
             }
 
-            TocarSom("critico.wav");
+            if (grid.Rows.Cast<DataGridViewRow>().Any(r => r.Cells["Id"].Value is Guid id && id == alerta.Id))
+                return;
+
+            grid.Rows.Insert(0, alerta.Id, alerta.Horario.ToLocalTime().ToString("dd/MM HH:mm:ss"), alerta.IdMaquina, alerta.Mensagem);
+            TocarSom(som);
         }
 
-        private void AdicionarAlertaAoGrid(DataGridView grid, Alerta alerta)
+        private static void TocarSom(string arquivo)
         {
+            var caminho = Path.Combine(AppContext.BaseDirectory, "Resources", arquivo);
+            if (!File.Exists(caminho))
+                return;
 
-            grid.Rows.Add(alerta.Id, alerta.Mensagem);
-        }
-
-        private void TocarSom(string arquivo)
-        {
             try
             {
-                string caminhoArquivo = Path.Combine(Application.StartupPath, "Resources", arquivo);
-
-                using (SoundPlayer player = new SoundPlayer(caminhoArquivo))
-                {
-                    player.Play();
-                }
+                new SoundPlayer(caminho).Play();
             }
-            catch (Exception ex)
+            catch
             {
-                MessageBox.Show($"Erro ao reproduzir o som: {ex.Message}");
             }
         }
 
-        private void dgvCriticos_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0)
-            {                
-                var criticoId = dgvCriticos.Rows[e.RowIndex].Cells[0].Value;
-                AbrirModal((long)criticoId, "Alerta");
-            }
-        }
+        private void dgvCriticos_CellClick(object? sender, DataGridViewCellEventArgs e) => AbrirModal(dgvCriticos, e.RowIndex);
 
-        private void dgvAlertas_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0)
-            {                
-                var alertaId = dgvAlertas.Rows[e.RowIndex].Cells[0].Value;
-                AbrirModal((long)alertaId, "Critico");
-            }
-        }
+        private void dgvAlertas_CellClick(object? sender, DataGridViewCellEventArgs e) => AbrirModal(dgvAlertas, e.RowIndex);
 
-        private void AbrirModal(long idAlerta, string tipo)
+        private void AbrirModal(DataGridView grid, int indiceLinha)
         {
-            var modalForm = new ModalAcao(idAlerta,_elasticsearchService);
-           
-            modalForm.AcaoSalva += (alertaId) =>
-            {
-                if (tipo == "Critico")
-                    RemoverLinhaCritico(alertaId);
-                else
-                    RemoverLinhaAlerta(alertaId);
-            };
+            if (indiceLinha < 0 || indiceLinha >= grid.Rows.Count)
+                return;
 
-            modalForm.ShowDialog();
-        }
-        private void RemoverLinhaAlerta(long idAlerta)
-        {
-            foreach (DataGridViewRow row in dgvAlertas.Rows)
-            {
-                if (Convert.ToInt64(row.Cells[0].Value) == idAlerta)
-                {
-                    dgvAlertas.Rows.Remove(row);
-                    break;
-                }
-            }
-        }
+            var linha = grid.Rows[indiceLinha];
+            if (linha.Cells["Id"].Value is not Guid idAlerta)
+                return;
 
-        private void RemoverLinhaCritico(long idAlerta)
-        {
-            foreach (DataGridViewRow row in dgvCriticos.Rows)
-            {
-                if (Convert.ToInt64(row.Cells[0].Value) == idAlerta)
-                {
-                    dgvCriticos.Rows.Remove(row);
-                    break;
-                }
-            }
+            using var modal = new ModalAcao(idAlerta, _acoesService);
+
+            if (modal.ShowDialog(this) == DialogResult.OK)
+                grid.Rows.Remove(linha);
         }
     }
 }

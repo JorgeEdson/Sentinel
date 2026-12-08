@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/Properties/launchSettings.json
+.git/
+_repos-antigos/
+Claude outputs/
+anexos/
+Sentinel.Alertas.Acoes/

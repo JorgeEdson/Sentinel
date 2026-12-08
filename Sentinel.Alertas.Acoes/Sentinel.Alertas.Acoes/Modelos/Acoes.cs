@@ -1,10 +1,10 @@
-﻿namespace Sentinel.Alertas.Acoes.Modelos
+namespace Sentinel.Alertas.Acoes.Modelos
 {
     public class Acao
     {
-        public long Id { get; set; }
-        public long IdAlerta { get; set; }
-        public string Laudo { get; set; }    
+        public Guid Id { get; set; }
+        public Guid IdAlerta { get; set; }
+        public string Laudo { get; set; } = string.Empty;
         public DateTime Horario { get; set; }
     }
 }

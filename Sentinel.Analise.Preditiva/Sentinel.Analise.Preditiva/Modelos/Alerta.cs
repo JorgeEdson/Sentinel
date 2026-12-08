@@ -1,8 +1,12 @@
-﻿namespace Sentinel.Analise.Preditiva.Modelos
+namespace Sentinel.Analise.Preditiva.Modelos
 {
     public class Alerta
     {
-        public long Id { get; set; }
-        public string Mensagem { get; set; }      
+        public Guid Id { get; set; }
+        public Guid IdAnalise { get; set; }
+        public string IdMaquina { get; set; } = string.Empty;
+        public Classificacao Classificacao { get; set; }
+        public string Mensagem { get; set; } = string.Empty;
+        public DateTime Horario { get; set; }
     }
 }
